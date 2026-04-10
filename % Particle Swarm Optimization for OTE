@@ -1,0 +1,84 @@
+% Particle Swarm Optimization for TSP
+function [bestRoute, bestDistance, convergence] = tsp_pso()
+ % Parameters
+ nCities = 20;
+ nParticles = 50;
+ nIterations = 1000;
+ w = 0.5; % Inertia weight
+ c1 = 1.5; % Cognitive coefficient
+ c2 = 1.5; % Social coefficient
+
+ % Generate cities
+ cities = rand(nCities, 2) * 100;
+ distMatrix = squareform(pdist(cities));
+
+ % Initialize particles
+ particles = zeros(nParticles, nCities);
+ for i = 1:nParticles
+ particles(i,:) = randperm(nCities);
+ end
+
+ % Initialize pBest and gBest
+ pBest = particles;
+ pBestDist = zeros(nParticles, 1);
+ for i = 1:nParticles
+ pBestDist(i) = calculateTourDistance(particles(i,:), distMatrix);
+ end
+
+ [gBestDist, gBestIdx] = min(pBestDist);
+ gBest = particles(gBestIdx,:
+
+ convergence = zeros(1, nIterations);
+
+ for iter = 1:nIterations
+ for i = 1:nParticles
+ % Update velocity and position using swap operator
+ current = particles(i,:);
+
+ % Cognitive component: move toward pBest
+ if rand < c1
+ swapIdx = randperm(nCities, 2);
+ current([swapIdx(1), swapIdx(2)]) = current([swapIdx(2), swapIdx(1)]);
+ end
+% Social component: move toward gBest
+ if rand < c2
+ swapIdx = randperm(nCities, 2);
+ current([swapIdx(1), swapIdx(2)]) = current([swapIdx(2), swapIdx(1)]);
+ end
+
+ particles(i,:) = current;
+
+ % Evaluate and update pBest
+ dist = calculateTourDistance(current, distMatrix);
+ if dist < pBestDist(i)
+ pBestDist(i) = dist;
+ pBest(i,:) = current;
+ end
+ end
+
+ % Update gBest
+ [minDist, minIdx] = min(pBestDist);
+ if minDist < gBestDist
+ gBestDist = minDist;
+ gBest = pBest(minIdx,:);
+ end
+
+ convergence(iter) = gBestDist;
+ end
+
+ bestRoute = gBest;
+ bestDistance = gBestDist;
+
+ % Visualization
+ figure;
+ subplot(1,2,1);
+ plotRoute(cities, bestRoute);
+ title(sprintf('PSO Best Route (Distance: %.2f)', bestDistance));
+
+ subplot(1,2,2);
+ plot(convergence);
+ xlabel('Iteration');
+ ylabel('Best Distance');
+ title('PSO Convergence');
+ grid on;
+end

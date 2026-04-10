@@ -1,0 +1,111 @@
+% Genetic Algorithm for TSP
+% Complete MATLAB Implementation
+function [bestRoute, bestDistance, convergence] = tsp_genetic_algorithm()
+% Parameters
+nCities = 20;
+popSize = 100;
+nGenerations = 1000;
+mutationRate = 0.02;
+eliteSize = 5;
+% Generate random cities
+cities = rand(nCities, 2) * 100;
+% Calculate distance matrix
+distMatrix = zeros(nCities, nCities);
+for i = 1:nCities
+for j = 1:nCities
+distMatrix(i,j) = norm(cities(i,:) - cities(j,:));
+end
+end
+% Initialize population
+population = zeros(popSize, nCities);
+for i = 1:popSize
+population(i,:) = randperm(nCities);
+end
+convergence = zeros(1, nGenerations);
+% Main GA loop
+for gen = 1:nGenerations
+% Evaluate fitness
+fitness = zeros(popSize, 1);
+for i = 1:popSize
+fitness(i) = calculateTourDistance(population(i,:), distMatrix);
+end
+% Track best
+[minDist, minIdx] = min(fitness);
+convergence(gen) = minDist;
+% Sort by fitness
+[~, sortedIdx] = sort(fitness);
+population = population(sortedIdx, :);
+% Elitism
+newPopulation = population(1:eliteSize, :);
+% Generate offspring
+while size(newPopulation, 1) < popSize
+% Tournament selection
+parent1 = tournamentSelection(population, fitness, 5);
+parent2 = tournamentSelection(population, fitness, 5);
+% Order crossover
+child = orderCrossover(parent1, parent2);
+% Mutation
+if rand < mutationRate
+child = swapMutation(child);
+end
+newPopulation = [newPopulation; child];
+end
+population = newPopulation(1:popSize, :);
+end
+% Return best solution
+fitness = zeros(popSize, 1);
+for i = 1:popSize
+fitness(i) = calculateTourDistance(population(i,:), distMatrix);
+end
+[bestDistance, bestIdx] = min(fitness);
+bestRoute = population(bestIdx, :);
+% Visualize
+figure;
+subplot(1,2,1);
+plotRoute(cities, bestRoute);
+title(sprintf('Best Route (Distance: %.2f)', bestDistance));
+subplot(1,2,2);
+plot(convergence);
+xlabel('Generation');
+ylabel('Best Distance');
+title('GA Convergence');
+grid on;
+end
+% Helper Functions
+function dist = calculateTourDistance(route, distMatrix)
+dist = 0;
+for i = 1:length(route)-1
+dist = dist + distMatrix(route(i), route(i+1));
+end
+dist = dist + distMatrix(route(end), route(1));
+end
+function parent = tournamentSelection(population, fitness, k)
+idx = randperm(size(population,1), k);
+[~, winner] = min(fitness(idx));
+parent = population(idx(winner), :);
+end
+function child = orderCrossover(p1, p2)
+n = length(p1);
+points = sort(randperm(n, 2));
+start = points(1); stop = points(2);
+child = zeros(1, n);
+child(start:stop) = p1(start:stop);
+p2filtered = p2(~ismember(p2, child));
+pos = 1;
+for i = [stop+1:n, 1:start-1]
+child(i) = p2filtered(pos);
+pos = pos + 1;
+end
+end
+function route = swapMutation(route)
+idx = randperm(length(route), 2);
+route([idx(1), idx(2)]) = route([idx(2), idx(1)]);
+end
+function plotRoute(cities, route)
+plot(cities(route, 1), cities(route, 2), 'b-o', 'LineWidth', 2);
+hold on;
+plot([cities(route(end),1), cities(route(1),1)], ...
+[cities(route(end),2), cities(route(1),2)], 'b-', 'LineWidth', 2);
+hold off;
+grid on;
+end

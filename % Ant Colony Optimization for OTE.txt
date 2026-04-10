@@ -1,0 +1,96 @@
+% Ant Colony Optimization for TSP
+function [bestRoute, bestDistance, convergence] = tsp_aco()
+ % Parameters
+ nCities = 20;
+ nAnts = 30;
+ nIterations = 1000;
+ alpha = 1; % Pheromone importance
+ beta = 2; % Heuristic importance
+ rho = 0.1; % Evaporation rate
+ Q = 100; % Pheromone deposit
+
+ % Generate cities and distance matrix
+ cities = rand(nCities, 2) * 100;
+ distMatrix = squareform(pdist(cities));
+
+ % Initialize pheromones
+ pheromone = ones(nCities, nCities) * 0.1;
+ heuristic = 1 ./ (distMatrix + eye(nCities));
+
+ convergence = zeros(1, nIterations);
+ bestRoute = [];
+ bestDistance = inf;
+
+ for iter = 1:nIterations
+ routes = zeros(nAnts, nCities);
+ distances = zeros(nAnts, 
+
+ % Construct solutions
+ for ant = 1:nAnts
+ routes(ant,:) = constructSolution(pheromone, heuristic, alpha, beta);
+ distances(ant) = calculateTourDistance(routes(ant,:), distMatrix);
+ end
+
+ % Update best
+ [minDist, minIdx] = min(distances);
+ if minDist < bestDistance
+ bestDistance = minDist;
+ bestRoute = routes(minIdx,:);
+ end
+ convergence(iter) = bestDistance;
+
+ % Evaporation
+ pheromone = (1 - rho) * pheromone;
+
+ % Deposit pheromones
+ for ant = 1:nAnts
+ delta = Q / distances(ant);
+ route = routes(ant,:);
+ for i = 1:nCities-1
+ pheromone(route(i), route(i+1)) = ...
+ pheromone(route(i), route(i+1)) + delta;
+ end
+ pheromone(route(end), route(1)) = ...
+ pheromone(route(end), route(1)) + delta;
+ end
+ end
+
+ % Visualization
+ figure;
+ subplot(1,2,1);
+ plotRoute(cities, bestRoute);
+ title(sprintf('ACO Best Route (Distance: %.2f)', bestDistance));
+
+ subplot(1,2,2);
+ plot(convergence);
+ xlabel('Iteration');
+ ylabel('Best Distance');
+
+ title('ACO Convergence');
+ grid on;
+end
+function route = constructSolution(pheromone, heuristic, alpha, beta)
+ nCities = size(pheromone, 1);
+ route = zeros(1, nCities);
+ visited = false(1, nCities);
+
+ current = randi(nCities);
+ route(1) = current;
+ visited(current) = true;
+
+ for i = 2:nCities
+ unvisited = find(~visited);
+ probs = (pheromone(current, unvisited).^alpha) .* ...
+ (heuristic(current, unvisited).^beta);
+ probs = probs / sum(probs);
+
+ cumProbs = cumsum(probs);
+
+ r = rand();
+ next = unvisited(find(cumProbs >= r, 1));
+
+ route(i) = next;
+ visited(next) = true;
+ current = next;
+ end
+end
